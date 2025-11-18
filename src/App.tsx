@@ -3,6 +3,9 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { DashboardSidebar } from "@/components/DashboardSidebar";
+import { TopNav } from "@/components/TopNav";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 
@@ -14,11 +17,28 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <SidebarProvider>
+          <div className="flex min-h-screen w-full bg-background">
+            <DashboardSidebar />
+            <div className="flex-1 flex flex-col w-full">
+              <TopNav />
+              <main className="flex-1">
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  {/* Placeholder routes for sidebar navigation */}
+                  <Route path="/time-savings" element={<Index />} />
+                  <Route path="/summaries" element={<Index />} />
+                  <Route path="/sprint-health" element={<Index />} />
+                  <Route path="/team" element={<Index />} />
+                  <Route path="/integrations" element={<Index />} />
+                  <Route path="/ai-metrics" element={<Index />} />
+                  <Route path="/roi" element={<Index />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </main>
+            </div>
+          </div>
+        </SidebarProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
