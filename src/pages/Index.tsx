@@ -8,6 +8,7 @@ import { TeamHeatmap } from "@/components/TeamHeatmap";
 import { IntegrationStatus } from "@/components/IntegrationStatus";
 import { AIModelPerformance } from "@/components/AIModelPerformance";
 import { ROIDashboard } from "@/components/ROIDashboard";
+import { KanbanBoard } from "@/components/KanbanBoard";
 
 const Index = () => {
   return (
@@ -21,6 +22,9 @@ const Index = () => {
           Your AI-powered command center for productivity and team alignment
         </p>
       </div>
+
+      {/* AI-Powered Kanban Board */}
+      <KanbanBoard />
 
       {/* Top KPIs - Time Savings */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
