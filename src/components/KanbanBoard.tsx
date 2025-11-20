@@ -3,12 +3,11 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Sparkles, Check, X, ArrowUpDown, Settings } from "lucide-react";
+import { Sparkles, Check, X, ArrowUpDown, Settings, Upload } from "lucide-react";
 import { TaskCard } from "./TaskCard";
-import { toast } from "@/hooks/use-toast";
+import { UserStoryModal, UserStoryDetails } from "./UserStoryModal";
 
 type Task = {
   id: string;
@@ -21,12 +20,15 @@ type Task = {
   aiReasoning: string;
 };
 
+// Extended type for the suggestion with full details
 type SuggestedTask = {
   id: string;
   title: string;
   reason: string;
   priority: "high" | "medium" | "low";
+  details: Omit<UserStoryDetails, "id" | "title" | "priority">;
 };
+import { toast } from "@/hooks/use-toast";
 
 const kanbanColumns = [
   { id: "todo", title: "To Do", aiSummary: "8 tasks · 3 need immediate attention" },
@@ -36,9 +38,85 @@ const kanbanColumns = [
 ];
 
 const suggestedTasks: SuggestedTask[] = [
-  { id: "s1", title: "Refactor authentication service", reason: "High code complexity detected, suggests technical debt", priority: "medium" },
-  { id: "s2", title: "Update API documentation", reason: "15 undocumented endpoints found", priority: "high" },
-  { id: "s3", title: "Performance optimization for dashboard", reason: "Load time increased 40% in last sprint", priority: "high" },
+  { 
+    id: "s1", 
+    title: "Refactor authentication service", 
+    reason: "High code complexity detected, suggests technical debt", 
+    priority: "medium",
+    details: {
+      userStory: "As a system architect, I want to refactor the authentication service to decouple provider logic, so that adding new OAuth providers is simplified and testability is improved.",
+      acceptanceCriteria: [
+        "Given a new auth provider, When implementing the interface, Then no changes to core auth logic are required.",
+        "Given the current auth flow, When the refactor is complete, Then all existing tests must pass without modification.",
+        "Code complexity metrics (Cyclomatic complexity) should be reduced by 40%."
+      ],
+      subtasks: [
+        "Analyze current AuthServiceImpl dependencies",
+        "Define generic AuthProvider interface",
+        "Extract GoogleAuthProvider and GitHubAuthProvider into separate classes",
+        "Update dependency injection configuration"
+      ],
+      dependencies: [
+        "backend/auth/auth_service.py",
+        "backend/auth/models.py"
+      ],
+      blockers: [
+        "Need to verify if legacy tokens will remain valid after refactor"
+      ]
+    }
+  },
+  { 
+    id: "s2", 
+    title: "Update API documentation", 
+    reason: "15 undocumented endpoints found", 
+    priority: "high",
+    details: {
+      userStory: "As a frontend developer, I want up-to-date Swagger documentation for all API endpoints, so that I can integrate new features without guessing request/response structures.",
+      acceptanceCriteria: [
+        "Given the API documentation page, When accessed, Then all 15 currently missing endpoints are listed.",
+        "Given an endpoint definition, Then it must include request body schema, response schema, and example values.",
+        "Automated documentation generation pipeline runs on every commit."
+      ],
+      subtasks: [
+        "Audit all controller files for missing @ApiResponse annotations",
+        "Add @Schema annotations to DTOs",
+        "Configure SwaggerUI to group endpoints by domain",
+        "Verify generated OpenAPI spec validity"
+      ],
+      dependencies: [
+        "backend/api/controllers/",
+        "backend/config/swagger.py"
+      ],
+      blockers: []
+    }
+  },
+  { 
+    id: "s3", 
+    title: "Performance optimization for dashboard", 
+    reason: "Load time increased 40% in last sprint", 
+    priority: "high",
+    details: {
+      userStory: "As a dashboard user, I want the main dashboard to load in under 1.5 seconds, so that I can quickly access my daily metrics without frustration.",
+      acceptanceCriteria: [
+        "Given a user with average data volume, When they load the dashboard, Then Time to Interactive (TTI) is < 1.5s.",
+        "Given the API response for dashboard metrics, When analyzed, Then payload size is reduced by at least 50%.",
+        "React component re-renders are minimized to only when data changes."
+      ],
+      subtasks: [
+        "Implement memoization for chart components",
+        "Optimize database query for 'getDashboardMetrics'",
+        "Implement Redis caching for aggregated metrics",
+        "Lazy load non-critical widgets"
+      ],
+      dependencies: [
+        "frontend/src/pages/Dashboard.tsx",
+        "backend/services/metrics_service.py"
+      ],
+      blockers: [
+        "Need access to production database replicas for query profiling"
+      ]
+    }
+  },
 ];
 
 const tasks: Record<string, Task[]> = {
@@ -61,41 +139,93 @@ const tasks: Record<string, Task[]> = {
   ],
 };
 
-const integrationTools = [
-  { id: "slack", name: "Slack" },
-  { id: "jira", name: "Jira" },
-  { id: "github", name: "GitHub" },
-  { id: "linear", name: "Linear" },
-  { id: "notion", name: "Notion" },
-  { id: "asana", name: "Asana" },
-];
-
 export function KanbanBoard() {
   const [sortBy, setSortBy] = useState<"priority" | "effort" | "owner">("priority");
   const [acceptedSuggestions, setAcceptedSuggestions] = useState<string[]>([]);
   const [rejectedSuggestions, setRejectedSuggestions] = useState<string[]>([]);
-  const [selectedTools, setSelectedTools] = useState<string[]>([]);
   const [userNeeds, setUserNeeds] = useState("");
+  const [selectedStory, setSelectedStory] = useState<UserStoryDetails | null>(null);
 
-  const handleAcceptSuggestion = (id: string) => {
+  const handleAcceptSuggestion = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     setAcceptedSuggestions([...acceptedSuggestions, id]);
   };
 
-  const handleRejectSuggestion = (id: string) => {
+  const handleRejectSuggestion = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     setRejectedSuggestions([...rejectedSuggestions, id]);
   };
 
-  const handleToolToggle = (toolId: string) => {
-    setSelectedTools((prev) =>
-      prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId]
-    );
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const file = e.target.files[0];
+      if (file.name.endsWith(".docx")) {
+        toast({
+          title: "File received",
+          description: `Processing ${file.name}...`,
+        });
+      } else {
+        toast({
+          title: "Invalid file type",
+          description: "Please upload a .docx file",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    // Handle folder drop
+    const items = e.dataTransfer.items;
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.kind === 'file') {
+          const entry = item.webkitGetAsEntry();
+          if (entry?.isDirectory) {
+            toast({
+              title: "Folder received",
+              description: `Scanning folder "${entry.name}" for documents...`,
+            });
+            return;
+          }
+        }
+      }
+    }
+
+    // Handle regular file drop
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      if (file.name.endsWith(".docx")) {
+        toast({
+          title: "File received",
+          description: `Processing ${file.name}...`,
+        });
+        // Here you would typically handle the file upload
+      } else {
+        toast({
+          title: "Invalid file type",
+          description: "Please upload a .docx file",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
   };
 
   const handleSubmitIntegration = () => {
-    if (selectedTools.length === 0 && !userNeeds.trim()) {
+    if (!userNeeds.trim()) {
       toast({
-        title: "No configuration",
-        description: "Please select tools or provide your needs.",
+        title: "No input provided",
+        description: "Please describe your needs.",
         variant: "destructive",
       });
       return;
@@ -103,10 +233,10 @@ export function KanbanBoard() {
 
     toast({
       title: "Configuration saved",
-      description: `Selected tools: ${selectedTools.join(", ") || "None"}. AI will generate tasks based on your needs.`,
+      description: `AI will generate tasks based on your needs.`,
     });
 
-    console.log("Integration config:", { selectedTools, userNeeds });
+    console.log("Integration config:", { userNeeds });
   };
 
   const sortTasks = (tasksToSort: Task[]) => {
@@ -138,24 +268,27 @@ export function KanbanBoard() {
         <div className="space-y-6">
           <div>
             <Label className="text-sm font-medium text-foreground mb-3 block">
-              Select Tools to Integrate
+              Upload Project Documents
             </Label>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {integrationTools.map((tool) => (
-                <div key={tool.id} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={tool.id}
-                    checked={selectedTools.includes(tool.id)}
-                    onCheckedChange={() => handleToolToggle(tool.id)}
-                  />
-                  <Label
-                    htmlFor={tool.id}
-                    className="text-sm font-normal text-foreground cursor-pointer"
-                  >
-                    {tool.name}
-                  </Label>
-                </div>
-              ))}
+            <div
+              className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:bg-muted/50 transition-colors cursor-pointer relative"
+              onDrop={handleFileDrop}
+              onDragOver={handleDragOver}
+              onClick={() => document.getElementById('file-upload')?.click()}
+            >
+              <input
+                id="file-upload"
+                type="file"
+                className="hidden"
+                accept=".docx"
+                onChange={handleFileSelect}
+              />
+              <div className="flex flex-col items-center gap-2">
+                <Upload className="w-8 h-8 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Drag and drop .docx files or folders here, or click to browse
+                </p>
+              </div>
             </div>
           </div>
 
@@ -174,7 +307,7 @@ export function KanbanBoard() {
 
           <Button onClick={handleSubmitIntegration} className="w-full md:w-auto">
             <Sparkles className="w-4 h-4 mr-2" />
-            Generate AI Tasks
+            Generate User Stories
           </Button>
         </div>
       </Card>
@@ -184,13 +317,19 @@ export function KanbanBoard() {
         <Card className="p-6 border border-primary/20 bg-gradient-to-r from-primary/5 to-accent/5">
           <div className="flex items-center gap-2 mb-4">
             <Sparkles className="w-5 h-5 text-primary" />
-            <h3 className="text-lg font-semibold text-foreground">AI-Suggested Tasks</h3>
+            <h3 className="text-lg font-semibold text-foreground">Generated User Stories</h3>
           </div>
           <div className="space-y-3">
             {visibleSuggestions.map((suggestion) => (
               <div
                 key={suggestion.id}
-                className="flex items-center justify-between p-4 rounded-lg bg-card border border-border"
+                onClick={() => setSelectedStory({
+                  id: suggestion.id,
+                  title: suggestion.title,
+                  priority: suggestion.priority,
+                  ...suggestion.details
+                })}
+                className="flex items-center justify-between p-4 rounded-lg bg-card border border-border cursor-pointer hover:border-primary/50 transition-colors"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
@@ -208,7 +347,7 @@ export function KanbanBoard() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleAcceptSuggestion(suggestion.id)}
+                          onClick={(e) => handleAcceptSuggestion(suggestion.id, e)}
                           className="border-success/30 hover:bg-success/10"
                         >
                           <Check className="w-4 h-4 text-success" />
@@ -223,7 +362,7 @@ export function KanbanBoard() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => handleRejectSuggestion(suggestion.id)}
+                          onClick={(e) => handleRejectSuggestion(suggestion.id, e)}
                           className="border-destructive/30 hover:bg-destructive/10"
                         >
                           <X className="w-4 h-4 text-destructive" />
@@ -238,6 +377,12 @@ export function KanbanBoard() {
           </div>
         </Card>
       )}
+
+      <UserStoryModal 
+        story={selectedStory} 
+        isOpen={!!selectedStory} 
+        onClose={() => setSelectedStory(null)} 
+      />
 
       {/* Sorting Controls */}
       <div className="flex items-center gap-3">

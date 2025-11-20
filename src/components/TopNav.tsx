@@ -3,6 +3,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { NavLink } from "@/components/NavLink";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const menuItems = [
   { title: "Overview", url: "/", icon: LayoutDashboard },
@@ -18,32 +24,16 @@ const menuItems = [
 export function TopNav() {
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-xl">
-      <div className="flex h-16 items-center gap-4 px-6">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-primary flex items-center justify-center">
-            <Brain className="w-5 h-5 text-background" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-foreground">SprintLess AI</h2>
+      <div className="relative flex h-16 items-center px-6 justify-between">
+        <div className="flex items-center gap-8">
+          <div className="flex items-center gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">SprintLess AI</h2>
+            </div>
           </div>
         </div>
-
-        <nav className="flex items-center gap-1 ml-4">
-          {menuItems.map((item) => (
-            <NavLink
-              key={item.title}
-              to={item.url}
-              end
-              className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all duration-200 hover:bg-muted text-muted-foreground"
-              activeClassName="bg-primary/10 text-primary font-medium"
-            >
-              <item.icon className="w-4 h-4" />
-              <span>{item.title}</span>
-            </NavLink>
-          ))}
-        </nav>
         
-        <div className="flex-1 max-w-md ml-auto">
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md hidden md:block">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
@@ -53,20 +43,46 @@ export function TopNav() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="relative hover:bg-muted">
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full"></span>
-          </Button>
-          
-          <Button variant="ghost" size="icon" className="hover:bg-muted">
-            <Settings className="w-5 h-5" />
-          </Button>
+        <div className="flex items-center gap-4 ml-auto">
+          <TooltipProvider>
+            <nav className="flex items-center gap-1">
+              {menuItems.map((item) => (
+                <Tooltip key={item.title}>
+                  <TooltipTrigger asChild>
+                    <NavLink
+                      to={item.url}
+                      end
+                      className="flex items-center justify-center w-9 h-9 rounded-lg text-sm transition-all duration-200 hover:bg-muted text-muted-foreground"
+                      activeClassName="bg-primary/10 text-primary font-medium"
+                    >
+                      <item.icon className="w-4 h-4" />
+                    </NavLink>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{item.title}</p>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+            </nav>
+          </TooltipProvider>
 
-          <Avatar className="w-8 h-8 border border-primary/20">
-            <AvatarImage src="" alt="User" />
-            <AvatarFallback className="bg-gradient-primary text-background text-xs">AI</AvatarFallback>
-          </Avatar>
+          <div className="h-6 w-px bg-border mx-2" />
+
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="relative hover:bg-muted">
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full"></span>
+            </Button>
+            
+            <Button variant="ghost" size="icon" className="hover:bg-muted">
+              <Settings className="w-5 h-5" />
+            </Button>
+
+            <Avatar className="w-8 h-8 border border-primary/20">
+              <AvatarImage src="" alt="User" />
+              <AvatarFallback className="bg-gradient-primary text-background text-xs">AI</AvatarFallback>
+            </Avatar>
+          </div>
         </div>
       </div>
     </header>
