@@ -3,8 +3,12 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Sparkles, Check, X, ArrowUpDown } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Sparkles, Check, X, ArrowUpDown, Settings } from "lucide-react";
 import { TaskCard } from "./TaskCard";
+import { toast } from "@/hooks/use-toast";
 
 type Task = {
   id: string;
@@ -57,10 +61,21 @@ const tasks: Record<string, Task[]> = {
   ],
 };
 
+const integrationTools = [
+  { id: "slack", name: "Slack" },
+  { id: "jira", name: "Jira" },
+  { id: "github", name: "GitHub" },
+  { id: "linear", name: "Linear" },
+  { id: "notion", name: "Notion" },
+  { id: "asana", name: "Asana" },
+];
+
 export function KanbanBoard() {
   const [sortBy, setSortBy] = useState<"priority" | "effort" | "owner">("priority");
   const [acceptedSuggestions, setAcceptedSuggestions] = useState<string[]>([]);
   const [rejectedSuggestions, setRejectedSuggestions] = useState<string[]>([]);
+  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+  const [userNeeds, setUserNeeds] = useState("");
 
   const handleAcceptSuggestion = (id: string) => {
     setAcceptedSuggestions([...acceptedSuggestions, id]);
@@ -68,6 +83,30 @@ export function KanbanBoard() {
 
   const handleRejectSuggestion = (id: string) => {
     setRejectedSuggestions([...rejectedSuggestions, id]);
+  };
+
+  const handleToolToggle = (toolId: string) => {
+    setSelectedTools((prev) =>
+      prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId]
+    );
+  };
+
+  const handleSubmitIntegration = () => {
+    if (selectedTools.length === 0 && !userNeeds.trim()) {
+      toast({
+        title: "No configuration",
+        description: "Please select tools or provide your needs.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    toast({
+      title: "Configuration saved",
+      description: `Selected tools: ${selectedTools.join(", ") || "None"}. AI will generate tasks based on your needs.`,
+    });
+
+    console.log("Integration config:", { selectedTools, userNeeds });
   };
 
   const sortTasks = (tasksToSort: Task[]) => {
@@ -89,6 +128,57 @@ export function KanbanBoard() {
 
   return (
     <div className="space-y-6">
+      {/* Integration & User Needs Form */}
+      <Card className="p-6 border border-border bg-card">
+        <div className="flex items-center gap-2 mb-4">
+          <Settings className="w-5 h-5 text-primary" />
+          <h3 className="text-lg font-semibold text-foreground">Configure AI Workflow</h3>
+        </div>
+
+        <div className="space-y-6">
+          <div>
+            <Label className="text-sm font-medium text-foreground mb-3 block">
+              Select Tools to Integrate
+            </Label>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              {integrationTools.map((tool) => (
+                <div key={tool.id} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={tool.id}
+                    checked={selectedTools.includes(tool.id)}
+                    onCheckedChange={() => handleToolToggle(tool.id)}
+                  />
+                  <Label
+                    htmlFor={tool.id}
+                    className="text-sm font-normal text-foreground cursor-pointer"
+                  >
+                    {tool.name}
+                  </Label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="userNeeds" className="text-sm font-medium text-foreground mb-2 block">
+              Describe Your Needs & Goals
+            </Label>
+            <Textarea
+              id="userNeeds"
+              placeholder="e.g., Need to track bugs from GitHub, sync sprint tasks with Jira, and get daily summaries in Slack..."
+              value={userNeeds}
+              onChange={(e) => setUserNeeds(e.target.value)}
+              className="min-h-[100px] bg-muted border-border focus-visible:ring-primary"
+            />
+          </div>
+
+          <Button onClick={handleSubmitIntegration} className="w-full md:w-auto">
+            <Sparkles className="w-4 h-4 mr-2" />
+            Generate AI Tasks
+          </Button>
+        </div>
+      </Card>
+
       {/* AI-Suggested Tasks Section */}
       {visibleSuggestions.length > 0 && (
         <Card className="p-6 border border-primary/20 bg-gradient-to-r from-primary/5 to-accent/5">
